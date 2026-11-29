@@ -1,14 +1,15 @@
 import {
   cp,
   mkdtemp,
+  readdir,
+  readFile,
   rm,
   symlink,
   writeFile,
-  readFile,
-  readdir,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { load } from 'cheerio';
 
 const directory = await mkdtemp(join(tmpdir(), 'alg-content-'));
 const root = process.cwd();
@@ -73,10 +74,16 @@ function content(patch: string, body = '検証用の本文です。') {
   }
   return `---\n${fields.join('\n')}\n---\n\n${body}\n`;
 }
-async function build() {
-  const child = Bun.spawn([process.execPath, 'run', 'build'], {
+async function build(extraEnv: Record<string, string> = {}) {
+  const child = Bun.spawn([process.execPath, 'run', 'build:cloudflare'], {
     cwd: directory,
-    env: { ...process.env, SITE_RELEASE: '0', ASTRO_TELEMETRY_DISABLED: '1' },
+    env: {
+      ...process.env,
+      SITE_RELEASE: '0',
+      WORKERS_CI_BRANCH: 'main',
+      ASTRO_TELEMETRY_DISABLED: '1',
+      ...extraEnv,
+    },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -103,6 +110,15 @@ try {
     join(directory, 'node_modules'),
     process.platform === 'win32' ? 'junction' : 'dir',
   );
+  // node_modulesは共有するが、検証用コンテンツのキャッシュは作業ツリーと分離する。
+  const configPath = join(directory, 'astro.config.mjs');
+  await writeFile(
+    configPath,
+    (await readFile(configPath, 'utf8')).replace(
+      'defineConfig({',
+      "defineConfig({\n  cacheDir: './.astro/cache',",
+    ),
+  );
   for (const fixture of fixtures) {
     await rm(join(directory, '.astro'), { recursive: true, force: true });
     const path = join(directory, 'src/content/blog', fixture.file);
@@ -124,6 +140,23 @@ try {
     throw new Error(`slug重複を検出できませんでした\n${result.log}`);
   console.log('✓ MarkdownとMDXのslug重複');
   await rm(join(directory, 'src/content/blog/hello-alg.md'));
+  const codeFixtures = [
+    '```python\nprint("hello")\n```',
+    '```js\nconsole.log("hello");\n```',
+    '```\nplain content\n```',
+    '```text\nplain text\n```',
+    '```ruby\nputs "hello"\n```',
+    `\`\`\`ts\nconst longLine = "${'x'.repeat(250)}";\n\`\`\``,
+  ].join('\n\n');
+  await writeFile(
+    join(directory, 'src/content/blog/markdown-fixture.md'),
+    content('', codeFixtures)
+      .replace('title: 検証用記事', 'title: Markdownコード検証')
+      .replace(
+        'description: スキーマ検証用の記事です。',
+        'description: Markdownコード欄を検証します。',
+      ),
+  );
   await writeFile(
     join(directory, 'src/content/blog/mdx-fixture.mdx'),
     content(
@@ -132,7 +165,9 @@ try {
 
 ## MDX検証
 
-<Callout title="ALG_MDX_RENDERED_9481"><p>コンポーネントの検証。</p></Callout>`,
+<Callout title="ALG_MDX_RENDERED_9481"><p>コンポーネントの検証。</p></Callout>
+
+${codeFixtures}`,
     ),
   );
   await writeFile(
@@ -163,9 +198,44 @@ try {
   )
     throw new Error('MDXコンポーネントがレンダリングされませんでした');
   console.log('✓ MDXからAstroコンポーネントを生成');
+  for (const slug of ['markdown-fixture', 'mdx-fixture']) {
+    const $ = load(
+      await readFile(join(directory, `dist/blog/${slug}/index.html`), 'utf8'),
+    );
+    const labels = $('.code-header .code-language')
+      .map((_, el) => $(el).text())
+      .get();
+    if (
+      JSON.stringify(labels) !==
+      JSON.stringify([
+        'Python',
+        'JavaScript',
+        'Text',
+        'Text',
+        'ruby',
+        'TypeScript',
+      ])
+    )
+      throw new Error(`${slug}: コード言語名が不正です: ${labels}`);
+    if (
+      $('.code-wrapper > pre > code').length !== 6 ||
+      $('.code-wrapper > .code-header:first-child').length !== 6 ||
+      !$('.code-wrapper pre').last().text().includes('x'.repeat(250))
+    )
+      throw new Error(`${slug}: コード本文またはヘッダーが失われました`);
+  }
+  console.log('✓ Markdown・MDXの言語名・別名・指定なし・長いコードを静的生成');
+
+  // 現在の本番設定に依存せず、プレビューの公開拒否を検証する。
+  const sitePath = join(directory, 'src/data/site.ts');
+  const siteSource = await readFile(sitePath, 'utf8');
+  await writeFile(
+    sitePath,
+    siteSource.replace('preview: false', 'preview: true'),
+  );
   const release = Bun.spawn([process.execPath, 'scripts/verify-output.ts'], {
     cwd: directory,
-    env: { ...process.env, SITE_RELEASE: '1' },
+    env: { ...process.env, SITE_RELEASE: '1', WORKERS_CI_BRANCH: 'main' },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -176,7 +246,8 @@ try {
   ]);
   if (releaseCode === 0 || !(releaseOut + releaseErr).includes('正式公開'))
     throw new Error('開発プレビューの正式公開を拒否できませんでした');
-  console.log('✓ サンプル状態では正式公開の検証に失敗する');
+  console.log('✓ プレビュー設定では正式公開の検証に失敗する');
+  await writeFile(sitePath, siteSource);
 
   for (const collection of ['blog', 'projects']) {
     for (const filename of await readdir(
@@ -187,9 +258,14 @@ try {
     }
   }
   await rm(join(directory, '.astro'), { recursive: true, force: true });
-  const emptyBuild = Bun.spawn([process.execPath, 'run', 'build'], {
+  const emptyBuild = Bun.spawn([process.execPath, 'run', 'build:cloudflare'], {
     cwd: directory,
-    env: { ...process.env, SITE_RELEASE: '0', ASTRO_TELEMETRY_DISABLED: '1' },
+    env: {
+      ...process.env,
+      SITE_RELEASE: '0',
+      WORKERS_CI_BRANCH: 'main',
+      ASTRO_TELEMETRY_DISABLED: '1',
+    },
     stdout: 'pipe',
     stderr: 'pipe',
   });
@@ -217,6 +293,57 @@ try {
   console.log(
     '✓ 記事・プロジェクトが0件でもビルドでき、固定ページは検索対象にならない',
   );
+  // 検索公開の検証は一時コピーだけで行う。
+  await writeFile(
+    sitePath,
+    siteSource
+      .replace('preview: true', 'preview: false')
+      .replace(/github: '[^']*'/, "github: ''")
+      .replace(
+        'social: [] as',
+        "social: [{ label: '検証用SNS', url: 'https://example.com/alg' }] as",
+      ),
+  );
+  await writeFile(
+    join(directory, 'src/content/blog/seo-cover.md'),
+    content('cover: ../../assets/og-source.svg\ncoverAlt: 記事カバーの検証'),
+  );
+  await writeFile(
+    join(directory, 'src/content/blog/seo-no-cover.md'),
+    content('title: カバーなしの記事').replace(
+      'description: スキーマ検証用の記事です。',
+      'description: カバーなし記事の共有画像を検証します。',
+    ),
+  );
+  await cp(
+    join(root, 'public/og.png'),
+    join(directory, 'src/assets/seo-cover.png'),
+  );
+  await writeFile(
+    join(directory, 'src/content/projects/seo-cover.md'),
+    `---
+ title: 共有画像の検証プロジェクト
+ description: PNGの共有画像を検証します。
+ status: active
+ cover: ../../assets/seo-cover.png
+ coverAlt: プロジェクトカバーの検証
+ ---
+ 検証用プロジェクトです。
+ `
+      .split('\n')
+      .map((line) => line.trimStart())
+      .join('\n'),
+  );
+  result = await build({ SITE_RELEASE: '1', WORKERS_CI_BRANCH: 'main' });
+  if (result.code !== 0)
+    throw new Error(`正式公開相当のSEO検証に失敗しました\n${result.log}`);
+  console.log(
+    '✓ 正式公開相当で検索許可・SNSのみのsameAs・SVG/PNGカバー・カバーなし記事を検証',
+  );
+  result = await build({ SITE_RELEASE: '1', WORKERS_CI_BRANCH: 'feature/seo' });
+  if (result.code !== 0)
+    throw new Error(`ブランチプレビューのSEO検証に失敗しました\n${result.log}`);
+  console.log('✓ 正式コンテンツでもmain以外のプレビューは検索拒否になる');
 } finally {
   await rm(directory, { recursive: true, force: true });
 }

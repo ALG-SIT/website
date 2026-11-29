@@ -1,6 +1,6 @@
 ---
-import Base from '../layouts/Base.astro';
 import PageHeading from '../components/PageHeading.astro';
+import Base from '../layouts/Base.astro';
 ---
 
 <Base
@@ -25,8 +25,8 @@ import PageHeading from '../components/PageHeading.astro';
       </p>
       <h2>配信サービスによる処理</h2>
       <p>
-        本サイトはCloudflare
-        Pagesで配信します。配信・セキュリティ対策のため、サービス提供者がIPアドレスなどの通信情報を処理する場合があります。詳細は
+        本サイトはCloudflare Workers + Static
+        Assetsで配信します。配信・セキュリティ対策のため、サービス提供者がIPアドレスなどの通信情報を処理する場合があります。詳細は
         <a href="https://www.cloudflare.com/privacypolicy/">
           Cloudflareのプライバシーポリシー
         </a>
@@ -34,7 +34,7 @@ import PageHeading from '../components/PageHeading.astro';
       </p>
       <h2>ブラウザへの保存</h2>
       <p>
-        ライト・ダークモードの手動設定を、お使いのブラウザのローカルストレージ（キー：
+        表示テーマ（システム・ライト・ダーク）の選択を、お使いのブラウザのローカルストレージ（キー：
         <code>alg-theme</code>）に保存します。設定はブラウザから削除できます。
       </p>
       <p>

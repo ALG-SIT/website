@@ -1,10 +1,12 @@
 ---
+
 title: 'ALG Official Website'
 description: '活動も、コードも、学びも。サークルの知識をつないでいく、静的なWebサイト。'
 status: active
 technologies: [Astro, TypeScript, Tailwind CSS]
 authors: [alg]
 featured: true
+draft: true
 ---
 
 > このページは開発中のサイト紹介サンプルです。正式公開前に内容を確認します。
@@ -22,4 +24,4 @@ MarkdownとMDXで書いた記事を、GitHubのPull Requestで確認して公開
 - Astroによる静的生成
 - TypeScriptによる型検査
 - Pagefindによるブラウザ内検索
-- GitHub ActionsとCloudflare Pagesによる継続的な公開
+- GitHub ActionsとCloudflare Workers + Static Assetsによる継続的な公開

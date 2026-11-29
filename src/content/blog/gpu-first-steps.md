@@ -1,4 +1,5 @@
 ---
+
 title: 'GPUではじめる、小さな機械学習実験'
 description: 'GPUの並列計算を知るところから。小さな行列演算を題材に、実験の進め方を考えます。'
 publishedAt: 2026-10-25
@@ -6,6 +7,7 @@ authors: [alg]
 category: tech
 tags: [gpu, ai, python]
 featured: true
+draft: true
 ---
 
 > この記事はサイト開発用のサンプルです。ALGの実際の活動実績を示すものではありません。

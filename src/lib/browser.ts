@@ -1,36 +1,46 @@
 export {};
-const themeButton = document.querySelector<HTMLButtonElement>('#theme-toggle');
-function updateThemeLabel() {
-  const dark = document.documentElement.dataset.theme === 'dark';
-  themeButton?.setAttribute(
-    'aria-label',
-    dark ? 'ライトモードに切り替え' : 'ダークモードに切り替え',
-  );
-}
-updateThemeLabel();
-themeButton?.addEventListener('click', () => {
-  document.documentElement.dataset.theme =
-    document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  try {
-    localStorage.setItem('alg-theme', document.documentElement.dataset.theme);
-  } catch {
-    /* 保存できない環境でも切り替え可能 */
+
+const themeButtons =
+  document.querySelectorAll<HTMLButtonElement>('[data-theme-value]');
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+// Keep the current preference in memory even when storage is unavailable.
+let themePreference =
+  document.documentElement.dataset.themePreference ?? 'system';
+function applyTheme() {
+  const theme =
+    themePreference === 'system'
+      ? systemTheme.matches
+        ? 'dark'
+        : 'light'
+      : themePreference;
+  document.documentElement.dataset.themePreference = themePreference;
+  document.documentElement.dataset.theme = theme;
+  for (const button of themeButtons) {
+    button.setAttribute(
+      'aria-pressed',
+      String(button.dataset.themeValue === themePreference),
+    );
   }
-  updateThemeLabel();
-});
-matchMedia('(prefers-color-scheme: dark)').addEventListener(
-  'change',
-  (event) => {
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    meta.setAttribute('content', theme === 'dark' ? '#171417' : '#ffffff');
+    meta.removeAttribute('media');
+  });
+}
+applyTheme();
+for (const button of themeButtons) {
+  button.addEventListener('click', () => {
+    themePreference = button.dataset.themeValue ?? 'system';
+    applyTheme();
     try {
-      if (['dark', 'light'].includes(localStorage.getItem('alg-theme') ?? ''))
-        return;
+      localStorage.setItem('alg-theme', themePreference);
     } catch {
-      /* OS設定に追従 */
+      /* 保存できない環境でも現在のページでは選択を維持 */
     }
-    document.documentElement.dataset.theme = event.matches ? 'dark' : 'light';
-    updateThemeLabel();
-  },
-);
+  });
+}
+systemTheme.addEventListener('change', () => {
+  if (themePreference === 'system') applyTheme();
+});
 const menuButton = document.querySelector<HTMLButtonElement>('#menu-toggle');
 menuButton?.addEventListener('click', () => {
   const expanded = menuButton.getAttribute('aria-expanded') !== 'true';
@@ -54,11 +64,9 @@ document
   .querySelectorAll<HTMLButtonElement>('[data-filter]')
   .forEach((button) => {
     button.addEventListener('click', () => {
-      document
-        .querySelectorAll('[data-filter]')
-        .forEach((item) =>
-          item.setAttribute('aria-pressed', String(item === button)),
-        );
+      document.querySelectorAll('[data-filter]').forEach((item) => {
+        item.setAttribute('aria-pressed', String(item === button));
+      });
       let count = 0;
       document
         .querySelectorAll<HTMLElement>('[data-category]')
@@ -72,7 +80,7 @@ document
       if (countLabel) countLabel.textContent = `${count}件の記事`;
     });
   });
-for (const pre of document.querySelectorAll('pre')) {
+for (const pre of document.querySelectorAll('.prose .code-wrapper pre')) {
   pre.setAttribute('tabindex', '0');
   const button = document.createElement('button');
   button.className = 'copy-button';
@@ -91,10 +99,7 @@ for (const pre of document.querySelectorAll('pre')) {
       button.textContent = 'コピー';
     }, 2000);
   });
-  const wrapper = document.createElement('div');
-  wrapper.className = 'code-wrapper';
-  pre.before(wrapper);
-  wrapper.append(pre, button);
+  pre.parentElement?.querySelector('.code-header')?.append(button);
 }
 for (const table of document.querySelectorAll('.prose table')) {
   if (table.parentElement?.classList.contains('table-wrapper')) continue;
@@ -125,12 +130,13 @@ let searchSequence = 0;
 let timer: ReturnType<typeof setTimeout>;
 function loadSearch() {
   const searchModulePath: string = '/pagefind/pagefind.js';
-  return (pagefind ??= (
+  pagefind ??= (
     import(/* @vite-ignore */ searchModulePath) as Promise<SearchAPI>
   ).catch((error: unknown) => {
     pagefind = undefined;
     throw error;
-  }));
+  });
+  return pagefind;
 }
 for (const button of document.querySelectorAll<HTMLButtonElement>(
   '[data-search-open]',

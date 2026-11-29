@@ -1,10 +1,12 @@
 ---
+
 title: 'GPU Playground'
 description: '小さな計算から、並列処理のおもしろさに触れる。GPU実験ノートのプロジェクト例。'
 status: planning
 technologies: [Python, GPU, 'Machine Learning']
 authors: [alg]
 featured: true
+draft: true
 ---
 
 > このページはサイト開発用のサンプルです。実在する公開プロジェクトではありません。

@@ -1,9 +1,11 @@
 ---
 import { render } from 'astro:content';
-import { Image } from 'astro:assets';
+import Breadcrumbs from '../../components/Breadcrumbs.astro';
+import ContentImage from '../../components/ContentImage.astro';
+import { statuses } from '../../data/tags';
 import Base from '../../layouts/Base.astro';
 import { publishedProjects, resolveAuthors } from '../../lib/content';
-import { statuses } from '../../data/tags';
+import { socialImage } from '../../lib/social-image';
 export async function getStaticPaths() {
   return (await publishedProjects()).map((project) => ({
     params: { slug: project.id },
@@ -16,19 +18,22 @@ const authors = await resolveAuthors(project.data.authors);
 const toc = headings.filter(
   (heading) => heading.depth === 2 || heading.depth === 3,
 );
+const image = await socialImage(project.data.cover, project.data.coverAlt);
+const breadcrumbs = [
+  { name: 'ホーム', path: '/' },
+  { name: 'プロジェクト', path: '/projects/' },
+  { name: project.data.title, path: `/projects/${project.id}/` },
+];
 ---
 
 <Base
   title={project.data.title}
   description={project.data.description}
-  image={project.data.cover?.src}
+  image={image}
+  breadcrumbs={breadcrumbs}
 >
   <div class="container page-content">
-    <nav class="breadcrumbs" aria-label="パンくず">
-      <a href="/">ホーム</a>
-      <span>/</span>
-      <a href="/projects/">プロジェクト</a>
-    </nav>
+    <Breadcrumbs items={breadcrumbs} />
     <article data-pagefind-body>
       <header class="article-header">
         <p class="eyebrow">PROJECT / {statuses[project.data.status]}</p>
@@ -38,9 +43,7 @@ const toc = headings.filter(
         <h1 data-pagefind-meta="title">{project.data.title}</h1>
         <p class="article-description">{project.data.description}</p>
         <div class="tech-list">
-          {project.data.technologies.map((tech) => (
-            <span>{tech}</span>
-          ))}
+          {project.data.technologies.map((tech) => <span>{tech}</span>)}
         </div>
         <div class="project-links">
           {project.data.repositoryUrl && (
@@ -63,12 +66,11 @@ const toc = headings.filter(
           </p>
         )}
         {project.data.cover && (
-          <Image
+          <ContentImage
             class="article-cover"
             src={project.data.cover}
-            alt={project.data.coverAlt!}
-            width={1200}
-            loading="eager"
+            alt={project.data.coverAlt ?? project.data.title}
+            kind="cover"
           />
         )}
       </header>
@@ -94,8 +96,6 @@ const toc = headings.filter(
         )}
       </div>
     </article>
-    <a class="back-link" href="/projects/">
-      ← プロジェクト一覧に戻る
-    </a>
+    <a class="back-link" href="/projects/"> ← プロジェクト一覧に戻る </a>
   </div>
 </Base>
