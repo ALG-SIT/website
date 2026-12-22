@@ -47,7 +47,7 @@
     "@biomejs/biome": "2.6.3",
     "@fontsource/noto-sans-jp": "^5.3.1",
     "@playwright/test": "^1.64.1",
-    "@types/bun": "^1.4.4",
+    "@types/bun": "^1.4.5",
     "cheerio": "^1.2.0",
     "chrome-launcher": "^1.2.3",
     "lighthouse": "^13.6.0",
