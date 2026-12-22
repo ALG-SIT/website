@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.3",
     "@fontsource/noto-sans-jp": "^5.3.1",
     "@playwright/test": "^1.64.1",
