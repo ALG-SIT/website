@@ -48,7 +48,15 @@ const hasContact = site.contactEmail || site.social.length;
           参加条件や募集状況は<a href="/join/">入部案内</a>でご確認ください。
         </p>
         <h2>記事の訂正について</h2>
-        <p>記事や掲載内容の訂正窓口は、決まり次第このページで案内します。</p>
+        {site.contactEmail ? (
+          <p>
+            記事や掲載内容に誤りがありましたら、該当ページのURLと訂正内容を添えて、
+            <a href={`mailto:${site.contactEmail}`}>{site.contactEmail}</a>
+            までご連絡ください。
+          </p>
+        ) : (
+          <p>記事や掲載内容の訂正窓口は、決まり次第このページで案内します。</p>
+        )}
         <p>このサイトには問い合わせフォームを設置していません。</p>
       </div>
     </div>
