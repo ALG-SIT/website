@@ -8,7 +8,7 @@ export const site = {
   preview: false,
   github: 'https://github.com/ALG-SIT/website',
   contactEmail: 'contact@alg-sit.club',
-  social: [] as { label: string; url: string }[],
+  social: [{ label: 'X（@i_love_gpu）', url: 'https://x.com/i_love_gpu' }],
 };
 export const navigation = [
   { href: '/about/', label: 'ALGについて' },
