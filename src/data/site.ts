@@ -7,8 +7,8 @@ export const site = {
   // 機能ブランチの検索拒否はisPreviewで引き続き適用する。
   preview: false,
   github: 'https://github.com/ALG-SIT/website',
-  contactEmail: '',
-  social: [] as { label: string; url: string }[],
+  contactEmail: 'contact@alg-sit.club',
+  social: [{ label: 'X（@i_love_gpu）', url: 'https://x.com/i_love_gpu' }],
 };
 export const navigation = [
   { href: '/about/', label: 'ALGについて' },
